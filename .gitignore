@@ -1,6 +1,8 @@
 node_modules
 vods
 logs
-channels.txt
-cookie.txt
+channels*.txt
+*cookie*
 downloader.js
+package-lock.json
+favicon.png

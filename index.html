@@ -1,0 +1,334 @@
+<head>
+    <meta charset="UTF-8">
+    <title>That time i was reincarnated as an obsessed vtuber enjoyer</title>
+    <link rel="icon" type="image/png" href="/images/favicon.png">
+    <meta name="color-scheme" content="dark">
+</head>
+<body onload="init()" style="font-family: 'Comic Sans MS'">
+    <div style="display: flex; gap: 10px;">
+        <input id="search" placeholder="let me look that up for you" onkeyup="filter(this.value)">
+        <input type="button" value="X" onclick='document.getElementById("search").value = ""; filter("");'>
+        <div id="counter">9/2</div>
+    </div>
+    <div id="cookie_status"></div>
+    <div id="main"></div>
+
+    <script>
+        let filter_str = "";
+
+        async function init(){
+            while(true){
+                await buildPage('api/data');
+                await sleep(5);
+            }
+        }
+
+        function sleep(s){
+            return new Promise((resolve) => {
+                setTimeout(() => {resolve()}, s*1000);
+            });
+        }
+
+        function updateTimer(t) {
+            if (!t || isNaN(new Date(t).getTime())) return "LIVE FOR: idk man, it broke 😭🥀";
+
+            const start = new Date(t);
+            const seconds = Math.floor((Date.now() - start.getTime()) / 1000);
+
+            const h = String(Math.floor(seconds / 3600)).padStart(2, "0");
+            const m = String(Math.floor((seconds % 3600) / 60)).padStart(2, "0");
+            const s = String(seconds % 60).padStart(2, "0");
+
+            return `live for: ${h}:${m}:${s}`;
+        }
+
+
+        function xhr(url, method="GET"){
+            return new Promise(function (resolve, reject) {
+                let xhr = new XMLHttpRequest();
+                xhr.open(method , url);
+                xhr.onload = function () {
+                    if (this.status >= 200 && this.status < 300) {
+                        resolve(JSON.parse(xhr.response));
+                    } else {
+                        reject({
+                            status: this.status,
+                            statusText: xhr.statusText
+                        });
+                    }
+                };
+                xhr.onerror = function () {
+                    reject({
+                        status: this.status,
+                        statusText: xhr.statusText
+                    });
+                };
+                xhr.send();
+            });
+        }
+
+        async function buildPage(url){
+            let data;
+            try{
+                data = await xhr(url);
+            }catch(e){
+                console.log(e);
+                data = [];
+            }
+
+            let main_div = document.getElementById("main");
+            main_div.innerHTML = "";
+
+            let cookie_status_div = document.getElementById("cookie_status");
+            cookie_status_div.classList.add("border");
+
+            let shown_elements = 0;
+            let all_elements = 0;
+
+            if(data){
+                cookie_status_div.innerText = "Cookie status: " + data.cookie_status
+
+                if(data.cookie_status == "OK"){
+                    cookie_status_div.style.color = "green";
+                }else if(!data.cookie_status){
+                    cookie_status_div.innerHTML = "";
+                }else{
+                    cookie_status_div.style.color = "red";
+                }
+
+                Object.keys(data).forEach((ek) => {
+                    if(ek == "cookie_status"){
+                        return;
+                    }
+
+                    let c_div = document.createElement("div");
+                    c_div.classList.add("border");
+
+                    let divider_div = document.createElement("div");
+                    divider_div.style.borderStyle = "dashed";
+
+                    let url_latest_vid_a = document.createElement("a");
+                    let channel_name_a = document.createElement("a");
+
+                    let url_channel_div = document.createElement("div");
+                    let high_prio_div = document.createElement("div");
+                    let subprocess_div = document.createElement("div");
+                    let flatline_div = document.createElement("div");
+                    let currently_correcting_div = document.createElement("div");
+                    let log_messages_div = document.createElement("div");
+                    let log_limit_div = document.createElement("div");
+                    let open_conn_query_count_div = document.createElement("div");
+                    let active_subprocss_count_div = document.createElement("div");
+                    let vod_path_div = document.createElement("div");
+                    let url_latest_vid_div = document.createElement("div");
+                    let channel_name_div = document.createElement("div");
+                    let video_details_div = document.createElement("div");
+                    let live_time_clock_div = document.createElement("div");
+
+                    url_latest_vid_div.appendChild(url_latest_vid_a);
+                    channel_name_div.appendChild(channel_name_a);
+
+                    let is_live = false;
+                    let outdated = false;
+
+                    Object.keys(data[ek]).forEach((k) => {
+                        switch(k){
+                            case "high_prio":
+                                if(data[ek][k]){
+                                    toggleClass(c_div, "member");
+                                    toggleClass(divider_div, "member");
+                                }
+                                break;
+                            case "subprocess":
+                                if(data[ek][k]){
+                                    toggleClass(channel_name_a, "rainbow-puke-text");
+                                    toggleClass(url_latest_vid_a, "rainbow-puke-text");
+                                    toggleClass(live_time_clock_div, "rainbow-puke-text");
+
+                                    let start_timestamp = data?.[ek]?.video_details?.liveBroadcastDetails?.startTimestamp;
+                                    live_time_clock_div.innerText = updateTimer(start_timestamp);
+
+                                    setInterval(() => {
+                                        live_time_clock_div.innerText = updateTimer(start_timestamp);
+                                    }, 1000);
+
+                                    is_live = true;
+                                }
+                                break;
+                            case "first_run":
+                                subprocess_div;
+                                break;
+                            case "flatline":
+                                flatline_div;
+                                break;
+                            case "currently_correcting":
+                                if(data[ek][k].length){
+                                    currently_correcting_div.innerText = `${k}: ${data[ek][k].length}`;
+                                    toggleClass(c_div, "correcting");
+                                    toggleClass(divider_div, "correcting");
+                                }
+                                break;
+                            case "log_messages":
+                                let log_latest_timestamp = 0;
+
+                                Object.keys(data[ek][k]).forEach((log_type) => {
+                                    let log_div = document.createElement("div");
+
+                                    let log_type_div = document.createElement("div");
+                                    log_type_div.innerText = `${log_type}:`;
+                                    log_type_div.classList.add("underlined");
+
+                                    log_div.appendChild(log_type_div);
+
+                                    data[ek][k][log_type].forEach((log_entry) => {
+                                        let content = document.createElement("div");
+                                        content.innerText = log_entry;
+                                        log_div.appendChild(content);
+
+                                        let log_current_timestamp = Math.round(new Date(log_entry.slice(0,23)).getTime()/1000);
+                                        if(log_current_timestamp > log_latest_timestamp){
+                                            log_latest_timestamp = log_current_timestamp;
+                                        }
+
+                                    });
+
+                                    log_messages_div.appendChild(log_div);
+                                    log_messages_div.appendChild(document.createElement("br"));
+                                });
+
+                                if(Math.floor(Date.now() / 1000) - log_latest_timestamp > 43200){ //24h
+                                    c_div.style.backgroundColor = "red";
+                                    outdated = true;
+                                }
+
+                                break;
+                            case "log_limit":
+                                log_limit_div;
+                                break;
+                            case "open_conn_query_count":
+                                if(data[ek][k].length){
+                                    open_conn_query_count_div.innerText = `${k}: ${data[ek][k]}`;
+                                }
+                                break;
+                            case "active_subprocss_count":
+                                if(data[ek][k].length){
+                                    active_subprocss_count_div.innerText = `${k}: ${data[ek][k]}`;
+                                }
+                                break;
+                            case "url_latest_vid":
+                                url_latest_vid_a.href = data[ek][k];
+                                url_latest_vid_a.target = "_blank";
+                                break;
+                            case "channel_name":
+                                channel_name_a.href = ek;
+                                channel_name_a.target = "_blank";
+                                channel_name_a.innerText = data[ek][k];
+                                break;
+                            case "vod_path":
+                                vod_path_div;
+                                break;
+                            case "video_details":
+                                url_latest_vid_a.innerText = data[ek][k].title;
+                                break;
+                            case "checked_with_holodex":
+                                if(data[ek][k]){
+                                    c_div.style.borderColor = "#005555";
+                                    divider_div.style.borderColor = "#005555";
+                                }
+                                break;
+                        }
+                    });
+
+                    all_elements++;
+                    if(filter_str && channel_name_a.innerText.toLowerCase().indexOf(filter_str.toLowerCase()) == -1){
+                        return;
+                    }
+                    shown_elements++;
+
+                    c_div.appendChild(document.createElement("br"));
+                    c_div.appendChild(channel_name_div);
+                    c_div.appendChild(document.createElement("br"));
+                    c_div.appendChild(url_latest_vid_div);
+                    c_div.appendChild(document.createElement("br"));
+
+                    if(is_live){
+                        c_div.appendChild(live_time_clock_div);
+                        c_div.appendChild(document.createElement("br"));
+                    }
+
+                    c_div.appendChild(divider_div);
+                    c_div.appendChild(document.createElement("br"));
+                    c_div.appendChild(log_messages_div);
+                    c_div.appendChild(document.createElement("br"));
+
+                    if(is_live || outdated){
+                        main_div.prepend(c_div);
+                    }else{
+                        main_div.appendChild(c_div);
+                    }
+                });
+            }else{
+                main_div.innerText = "Nothing found!";
+            }
+
+            document.getElementById("counter").innerText = `${shown_elements}/${all_elements}`
+        }
+
+        function toggleClass(obj, c_name){
+            obj.className = "";
+            obj.classList.add(c_name);
+        }
+
+        function filter(sq){
+            filter_str = sq;
+            buildPage('api/data');
+        }
+    </script>
+
+    <style>
+        .live{
+            border: solid rgb(255, 0, 0) 1px;
+        }
+        .member{
+            border: solid green 1px;
+        }
+        .correcting{
+            border: solid yellow 1px;
+        }
+        .hidden{
+            display: none;
+        }
+        .border{
+            border: solid black 1px;
+        }
+        .underlined{
+            text-decoration: underline;
+        }
+        #search{
+            width:33%;
+        }
+        input::placeholder {
+            font-family: 'Comic Sans MS';
+        }
+        .rainbow-puke-text{
+            animation: color-change 5s infinite;
+        }
+        :root {
+            color-scheme: dark;
+        }
+
+        @media (prefers-color-scheme: dark) {
+            body {
+                background-color: #323232;
+                color: #ccc;
+            }
+        }
+
+        @keyframes color-change {
+            0% { color: #ffa000; }
+            33% { color: #a0ff00; }
+            67% { color: #00a0ff; }
+            100% { color: #ffa000; }
+        }
+    </style>
+</body>

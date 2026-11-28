@@ -1,8 +1,9 @@
 module.exports = (html) => {
     let stuff;
-
     try{
-        stuff = JSON.parse(html.match(/(?<=var ytInitialData = )(.*)(?=;<\/script>)/g)[0].replace(/(\r\n|\n|\r)/g, ""));
+        let jstr = html.match(/(?<=var ytInitialData = )(.*)(?=;<\/script>)/g)[0].replace(/(\r\n|\n|\r)/g, "");
+        let cjstr = jstr.split(";</script>")[0];
+        stuff = JSON.parse(cjstr);
     }catch(e){
         return {
             "error": e,
@@ -10,78 +11,41 @@ module.exports = (html) => {
         };
     }
 
-    let member_tab_index = -1;
-
-    for(let i = 0; i < stuff["contents"]["twoColumnBrowseResultsRenderer"]["tabs"].length; i++){
-        try{
-            if(stuff["contents"]["twoColumnBrowseResultsRenderer"]["tabs"][i]["tabRenderer"]["tabIdentifier"] == "TAB_ID_SPONSORSHIPS"){
-                member_tab_index = i;
-                break;
-            }
-        }catch{}
+    let channel_id
+    let channel_name;
+    try{
+        channel_id = stuff.microformat.microformatDataRenderer.urlCanonical.split("/").pop()
+        channel_name = stuff.microformat.microformatDataRenderer.title;
+    }catch(e){
+        return {
+            "error": e,
+            "data": false
+        };
     }
 
-    if(member_tab_index < 0){
-        return {
-            "error": "can't find member tab",
-            "data": false
+    function getVideoID(obj, video_id="") {
+        for (let key in obj) {
+            if(typeof obj[key] === 'string' && key == "videoId"){
+                video_id = obj[key];
+            }
+            if(typeof obj[key] === 'string' && key == "style" && obj[key] == "BADGE_STYLE_TYPE_MEMBERS_ONLY"){
+                return video_id;
+            }
+            if (typeof obj[key] === 'object' && obj[key] !== null) {       
+                let c = getVideoID(obj[key], video_id);
+                if(c){
+                    return c;
+                }
+            }
         }
     }
     
-    let another_tab_index = -1;
-    for(let i = 0; i < stuff["contents"]["twoColumnBrowseResultsRenderer"]["tabs"][member_tab_index]["tabRenderer"]["content"]["sectionListRenderer"]["contents"].length; i++){
-        try{
-            if(stuff["contents"]["twoColumnBrowseResultsRenderer"]["tabs"][member_tab_index]["tabRenderer"]["content"]["sectionListRenderer"]["contents"][i]["itemSectionRenderer"]["contents"]){
-                let found_inner_tab = false;
-                for(let j = 0; j < stuff["contents"]["twoColumnBrowseResultsRenderer"]["tabs"][member_tab_index]["tabRenderer"]["content"]["sectionListRenderer"]["contents"][i]["itemSectionRenderer"]["contents"].length; j++){
-                    try{
-                        if(stuff["contents"]["twoColumnBrowseResultsRenderer"]["tabs"][member_tab_index]["tabRenderer"]["content"]["sectionListRenderer"]["contents"][i]["itemSectionRenderer"]["contents"][j]["videoRenderer"]){
-                            found_inner_tab = true;
-                            break;
-                        }
-                    }catch{}
-                }
-
-                if(found_inner_tab){
-                    another_tab_index = i;
-                    break;
-                }
-            }
-        }catch{}
-    }
-
-    if(another_tab_index < 0){
-        return {
-            "error": "can't find another_tab_index",
-            "data": false
-        }
-    }
-
-    for (let tab in stuff["contents"]["twoColumnBrowseResultsRenderer"]["tabs"][member_tab_index]["tabRenderer"]["content"]["sectionListRenderer"]["contents"][another_tab_index]["itemSectionRenderer"]["contents"]){
-        //simple text posts dont contain ["backstageAttachment"] in json/dict/key value pair thingy or whatever its called
-        try{
-            if(stuff["contents"]["twoColumnBrowseResultsRenderer"]["tabs"][member_tab_index]["tabRenderer"]["content"]["sectionListRenderer"]["contents"][another_tab_index]["itemSectionRenderer"]["contents"][tab]["backstagePostThreadRenderer"]["post"]["backstagePostRenderer"]["backstageAttachment"]["videoRenderer"]["videoId"]){
-                return {
-                    "error": false,
-                    "data": "https://youtube.com/watch?v=" + stuff["contents"]["twoColumnBrowseResultsRenderer"]["tabs"][member_tab_index]["tabRenderer"]["content"]["sectionListRenderer"]["contents"][another_tab_index]["itemSectionRenderer"]["contents"][tab]["backstagePostThreadRenderer"]["post"]["backstagePostRenderer"]["backstageAttachment"]["videoRenderer"]["videoId"]
-                };
-                
-            }
-            //unarchived/private(/img) returs undefined
-            if(!stuff["contents"]["twoColumnBrowseResultsRenderer"]["tabs"][member_tab_index]["tabRenderer"]["content"]["sectionListRenderer"]["contents"][another_tab_index]["itemSectionRenderer"]["contents"][tab]["videoRenderer"]["videoId"]){
-                continue;
-            }
-
-            return {
-                "error": false,
-                "data": "https://youtube.com/watch?v=" + stuff["contents"]["twoColumnBrowseResultsRenderer"]["tabs"][member_tab_index]["tabRenderer"]["content"]["sectionListRenderer"]["contents"][another_tab_index]["itemSectionRenderer"]["contents"][tab]["videoRenderer"]["videoId"],
-            };
-
-        }catch{}
-    }
+    let imp_url = getVideoID(stuff)
 
     return {
         "error": false,
-        "data": false
+        "data": imp_url,
+        "channel_id": channel_id,
+        "channel_name": channel_name
     };
 }
