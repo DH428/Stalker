@@ -282,19 +282,28 @@ class YTC{
     getWebPage(url_channel){
         return new Promise((resolve) => {
             request({
-                url:url_channel,
+                url: url_channel,
                 headers: {
-                    'cookie': this.readCookie(cookie_path)
+                    'cookie': this.readCookie(cookie_path),
+                    'user-agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36',
+                    'accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+                    'accept-language': 'en-US,en;q=0.9',
+                    'accept-encoding': 'identity'
                 },
-                timeout: this.timeout
+                timeout: this.timeout,
+                gzip: false,
+                followRedirect: true,
+                followAllRedirects: true
             }, (err, response, body) => {
-                let data = {
-                    "body": body,
-                    "respose": response,
-                    "err": err
-                };
+                if(!err && response && (response.statusCode < 200 || response.statusCode >= 400)){
+                    err = new Error(`HTTP ${response.statusCode} ${response.statusMessage || ''}`.trim());
+                }
 
-                resolve(data)
+                resolve({
+                    "body": body,
+                    "response": response,
+                    "error": err
+                });
             });
         });
     }

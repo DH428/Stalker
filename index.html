@@ -105,7 +105,7 @@
                     c_div.classList.add("border");
 
                     let divider_div = document.createElement("div");
-                    divider_div.style.borderStyle = "dashed";
+                    divider_div.classList.add("divider");
 
                     let url_latest_vid_a = document.createElement("a");
                     let channel_name_a = document.createElement("a");
@@ -136,7 +136,7 @@
                             case "high_prio":
                                 if(data[ek][k]){
                                     toggleClass(c_div, "member");
-                                    toggleClass(divider_div, "member");
+                                    divider_div.classList.add("member");
                                 }
                                 break;
                             case "subprocess":
@@ -165,7 +165,7 @@
                                 if(data[ek][k].length){
                                     currently_correcting_div.innerText = `${k}: ${data[ek][k].length}`;
                                     toggleClass(c_div, "correcting");
-                                    toggleClass(divider_div, "correcting");
+                                    divider_div.classList.add("correcting");
                                 }
                                 break;
                             case "log_messages":
@@ -233,7 +233,7 @@
                             case "checked_with_holodex":
                                 if(data[ek][k]){
                                     c_div.style.borderColor = "#005555";
-                                    divider_div.style.borderColor = "#005555";
+                                    divider_div.classList.add("checked");
                                 }
                                 break;
                         }
@@ -289,10 +289,10 @@
         .live{
             border: solid rgb(255, 0, 0) 1px;
         }
-        .member{
+        .member:not(.divider){
             border: solid green 1px;
         }
-        .correcting{
+        .correcting:not(.divider){
             border: solid yellow 1px;
         }
         .hidden{
@@ -300,6 +300,19 @@
         }
         .border{
             border: solid black 1px;
+        }
+        .divider {
+            border-top: 1px dashed var(--divider-color, black);
+            min-height: 1px;
+        }
+        .divider.checked {
+            --divider-color: #005555;
+        }
+        .divider.member {
+            --divider-color: green;
+        }
+        .divider.correcting {
+            --divider-color: yellow;
         }
         .underlined{
             text-decoration: underline;
